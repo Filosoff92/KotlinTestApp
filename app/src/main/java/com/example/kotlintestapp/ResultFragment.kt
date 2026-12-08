@@ -1,5 +1,7 @@
+
 package com.example.kotlintestapp
 
+import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -27,9 +29,35 @@ class ResultFragment : Fragment() {
 
         val score = arguments?.getInt("score") ?: 0
 
-        resultText.text = "Правильных ответов: $score из 5"
+        val finalResult = when (score) {
+            in 0..2 -> {
+                "Начинающий\n\nПравильных ответов: $score из 5\n\nСтоит повторить учебный материал и попробовать ещё раз."
+            }
+
+            in 3..4 -> {
+                "Хороший результат!\n\nПравильных ответов: $score из 5\n\nОсновы Kotlin усвоены. Есть небольшие пробелы, которые можно исправить."
+            }
+
+            5 -> {
+                "Отлично!\n\nПравильных ответов: $score из 5\n\nВсе ответы правильные! Ты отлично знаешь основы Kotlin."
+            }
+
+            else -> {
+                "Тест завершён\n\nПравильных ответов: $score из 5"
+            }
+        }
+
+        resultText.text = finalResult
 
         restartButton.setOnClickListener {
+
+            requireActivity().getSharedPreferences(
+                "QuizResults",
+                Context.MODE_PRIVATE
+            ).edit()
+                .clear()
+                .apply()
+
             findNavController().navigate(
                 R.id.action_resultFragment_to_loginFragment
             )

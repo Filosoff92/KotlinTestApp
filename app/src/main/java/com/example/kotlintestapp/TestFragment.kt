@@ -1,4 +1,3 @@
-
 package com.example.kotlintestapp
 
 import android.os.Bundle
@@ -90,45 +89,62 @@ class TestFragment : Fragment() {
 
         val question = questions[currentQuestionIndex]
 
-        progressText.text = "Вопрос ${currentQuestionIndex + 1} из ${questions.size}"
+        progressText.text =
+            "Вопрос ${currentQuestionIndex + 1} из ${questions.size}"
+
         questionText.text = question.questionText
         answersContainer.removeAllViews()
+        answerButton.isEnabled = false
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val dao = DatabaseProvider.getDatabase(requireContext()).quizDao()
+            try {
+                val dao = DatabaseProvider
+                    .getDatabase(requireContext())
+                    .quizDao()
 
-            currentAnswers = withContext(Dispatchers.IO) {
-                dao.getAnswersForQuestion(question.id)
-            }
+                currentAnswers = withContext(Dispatchers.IO) {
+                    dao.getAnswersForQuestion(question.id)
+                }
 
-            if (question.multipleChoice) {
-                currentAnswers.forEach { answer ->
-                    val checkBox = CheckBox(requireContext()).apply {
-                        text = answer.answerText
-                        textSize = 16f
-                        setPadding(8, 16, 8, 16)
-                        tag = answer.id
+                if (question.multipleChoice) {
+                    currentAnswers.forEach { answer ->
+                        val checkBox = CheckBox(requireContext()).apply {
+                            text = answer.answerText
+                            textSize = 16f
+                            setPadding(8, 16, 8, 16)
+                            tag = answer.id
+                        }
+
+                        answersContainer.addView(checkBox)
+                    }
+                } else {
+                    val radioGroup = RadioGroup(requireContext()).apply {
+                        orientation = RadioGroup.VERTICAL
                     }
 
-                    answersContainer.addView(checkBox)
-                }
-            } else {
-                val radioGroup = RadioGroup(requireContext()).apply {
-                    orientation = RadioGroup.VERTICAL
-                }
+                    currentAnswers.forEach { answer ->
+                        val radioButton = RadioButton(requireContext()).apply {
+                            id = View.generateViewId()
+                            text = answer.answerText
+                            textSize = 16f
+                            setPadding(8, 16, 8, 16)
+                            tag = answer.id
+                        }
 
-                currentAnswers.forEach { answer ->
-                    val radioButton = RadioButton(requireContext()).apply {
-                        text = answer.answerText
-                        textSize = 16f
-                        setPadding(8, 16, 8, 16)
-                        tag = answer.id
+                        radioGroup.addView(radioButton)
                     }
 
-                    radioGroup.addView(radioButton)
+                    answersContainer.addView(radioGroup)
                 }
 
-                answersContainer.addView(radioGroup)
+                answerButton.isEnabled = true
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    requireContext(),
+                    "Ошибка загрузки ответов: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
 
@@ -149,11 +165,15 @@ class TestFragment : Fragment() {
                 }
             }
         } else {
-            val radioGroup = answersContainer.getChildAt(0) as? RadioGroup
+            val radioGroup =
+                answersContainer.getChildAt(0) as? RadioGroup
+
             val selectedId = radioGroup?.checkedRadioButtonId ?: -1
 
             if (selectedId != -1) {
-                val selectedButton = radioGroup?.findViewById<RadioButton>(selectedId)
+                val selectedButton =
+                    radioGroup?.findViewById<RadioButton>(selectedId)
+
                 selectedButton?.let {
                     selectedIds.add(it.tag as Int)
                 }
@@ -169,15 +189,31 @@ class TestFragment : Fragment() {
             return
         }
 
+        // Сохраняем выбранные ответы пользователя
+        val preferences = requireActivity().getSharedPreferences(
+            "QuizResults",
+            android.content.Context.MODE_PRIVATE
+        )
+
+        preferences.edit()
+            .putStringSet(
+                "question_${question.id}",
+                selectedIds.map { it.toString() }.toSet()
+            )
+            .apply()
+
+        // Получаем правильные ответы
         val correctIds = currentAnswers
             .filter { it.isCorrect }
             .map { it.id }
             .toSet()
 
+        // Начисляем балл за полностью правильный ответ
         if (selectedIds == correctIds) {
             score++
         }
 
+        answerButton.isEnabled = false
         currentQuestionIndex++
 
         if (currentQuestionIndex < questions.size) {
